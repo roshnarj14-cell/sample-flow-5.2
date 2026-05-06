@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Alerts — SampleFlow PLM{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <h1 class="page-title">🔔 Alerts</h1>
+    {% if counts.critical > 0 %}
+    <span class="delay-critical">{{ counts.critical }} Critical</span>
+    {% endif %}
+    {% if counts.warning > 0 %}
+    <span class="delay-overdue">{{ counts.warning }} Warnings</span>
+    {% endif %}
+    {% if counts.info > 0 %}
+    <span class="badge badge-blue">{{ counts.info }} Info</span>
+    {% endif %}
+  </div>
+  <button class="btn btn-muted" onclick="location.reload()">↻ Refresh</button>
+</div>
+
+<div class="tab-strip" style="padding:0 24px;margin-bottom:0;">
+  <button class="tab-btn active" onclick="filterAlerts('all',this)">All ({{ counts.total }})</button>
+  <button class="tab-btn" onclick="filterAlerts('critical',this)">🚨 Critical ({{ counts.critical }})</button>
+  <button class="tab-btn" onclick="filterAlerts('warning',this)">⚠️ Warnings ({{ counts.warning }})</button>
+  <button class="tab-btn" onclick="filterAlerts('info',this)">ℹ️ Info ({{ counts.info }})</button>
+</div>
+
+<div style="padding:16px 24px;">
+  {% if not alerts %}
+  <div style="text-align:center;padding:60px 20px;background:var(--bg-card);border-radius:10px;border:1px solid var(--border);">
+    <div style="font-size:48px;margin-bottom:12px;">✅</div>
+    <div style="font-size:18px;font-weight:600;color:var(--success);">All Clear!</div>
+    <div style="font-size:13px;color:var(--text-muted);margin-top:8px;">No active alerts. Everything is on track.</div>
+  </div>
+  {% else %}
+
+  <!-- owner + action map -->
+  {% set owner_map = {
+    'delay': ('Merchandiser', '/indent', 'Update Indent'),
+    'due_soon': ('Merchandiser', '/indent', 'View Indent'),
+    'wash_delay': ('Sampling', '/wash', 'Update Wash'),
+    'qa_stuck': ('QA', '/qa', 'Inspect Now'),
+    'stage_stuck': ('Sampling', '/wip', 'Update Stage'),
+    'missing_data': ('Merchandiser', '/indent', 'Fill Data')
+  } %}
+
+  <!-- Delay Alerts -->
+  {% set delay_alerts = alerts | selectattr('type','in',['delay','due_soon']) | list %}
+  {% if delay_alerts %}
+  <div class="alert-section" data-section="delay" style="margin-bottom:20px;">
+    <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;padding:4px 0;border-bottom:1px solid var(--border);">⏰ Schedule Delays ({{ delay_alerts|length }})</div>
+    {% for a in delay_alerts %}
+    {% set owner = owner_map.get(a.type, ('Merchandiser', '/indent', 'View')) %}
+    <div class="alert-item {{ a.level }}" data-level="{{ a.level }}" style="justify-content:space-between;">
+      <div style="display:flex;gap:12px;align-items:flex-start;flex:1;">
+        <div class="alert-icon">{{ a.icon }}</div>
+        <div style="flex:1;">
+          <div class="alert-title">{{ a.title }}</div>
+          <div class="alert-msg">{{ a.message }}</div>
+          <div style="margin-top:6px;display:flex;gap:8px;align-items:center;">
+            <span style="font-size:10px;background:var(--bg-mid);border:1px solid var(--border);padding:2px 8px;border-radius:4px;color:var(--text-muted);">
+              👤 Owner: <strong style="color:var(--text);">{{ owner[0] }}</strong>
+            </span>
+            {% if a.level == 'critical' %}
+            <span style="font-size:10px;background:#3a0000;color:#FF4444;padding:2px 8px;border-radius:4px;">
+              🔺 Escalate to Manager
+            </span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;align-items:center;">
+        <a href="{{ owner[1] }}" class="btn btn-sm" style="background:var(--accent);color:white;font-size:11px;padding:5px 12px;">
+          {{ owner[2] }} →
+        </a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Wash Alerts -->
+  {% set wash_alerts = alerts | selectattr('type','equalto','wash_delay') | list %}
+  {% if wash_alerts %}
+  <div class="alert-section" data-section="wash" style="margin-bottom:20px;">
+    <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;padding:4px 0;border-bottom:1px solid var(--border);">🌊 Wash Delays ({{ wash_alerts|length }})</div>
+    {% for a in wash_alerts %}
+    <div class="alert-item {{ a.level }}" data-level="{{ a.level }}" style="justify-content:space-between;">
+      <div style="display:flex;gap:12px;align-items:flex-start;flex:1;">
+        <div class="alert-icon">{{ a.icon }}</div>
+        <div style="flex:1;">
+          <div class="alert-title">{{ a.title }}</div>
+          <div class="alert-msg">{{ a.message }}</div>
+          <div style="margin-top:6px;">
+            <span style="font-size:10px;background:var(--bg-mid);border:1px solid var(--border);padding:2px 8px;border-radius:4px;color:var(--text-muted);">
+              👤 Owner: <strong style="color:var(--text);">Sampling Team</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+      <a href="/wash" class="btn btn-sm" style="background:#F59E0B;color:#1a1a1a;font-size:11px;padding:5px 12px;flex-shrink:0;">
+        Update Wash →
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- QA Alerts -->
+  {% set qa_alerts = alerts | selectattr('type','equalto','qa_stuck') | list %}
+  {% if qa_alerts %}
+  <div class="alert-section" data-section="qa" style="margin-bottom:20px;">
+    <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;padding:4px 0;border-bottom:1px solid var(--border);">🔍 QA Stuck ({{ qa_alerts|length }})</div>
+    {% for a in qa_alerts %}
+    <div class="alert-item {{ a.level }}" data-level="{{ a.level }}" style="justify-content:space-between;">
+      <div style="display:flex;gap:12px;align-items:flex-start;flex:1;">
+        <div class="alert-icon">{{ a.icon }}</div>
+        <div style="flex:1;">
+          <div class="alert-title">{{ a.title }}</div>
+          <div class="alert-msg">{{ a.message }}</div>
+          <div style="margin-top:6px;">
+            <span style="font-size:10px;background:var(--bg-mid);border:1px solid var(--border);padding:2px 8px;border-radius:4px;color:var(--text-muted);">
+              👤 Owner: <strong style="color:var(--text);">QA Team</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+      <a href="/qa" class="btn btn-sm" style="background:#10B981;color:white;font-size:11px;padding:5px 12px;flex-shrink:0;">
+        Inspect Now →
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Other Alerts -->
+  {% set other_alerts = alerts | rejectattr('type','in',['delay','due_soon','wash_delay','qa_stuck']) | list %}
+  {% if other_alerts %}
+  <div class="alert-section" data-section="other" style="margin-bottom:20px;">
+    <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;padding:4px 0;border-bottom:1px solid var(--border);">📋 Other Alerts ({{ other_alerts|length }})</div>
+    {% for a in other_alerts %}
+    <div class="alert-item {{ a.level }}" data-level="{{ a.level }}" style="justify-content:space-between;">
+      <div style="display:flex;gap:12px;align-items:flex-start;flex:1;">
+        <div class="alert-icon">{{ a.icon }}</div>
+        <div style="flex:1;">
+          <div class="alert-title">{{ a.title }}</div>
+          <div class="alert-msg">{{ a.message }}</div>
+          <div style="margin-top:6px;">
+            <span style="font-size:10px;background:var(--bg-mid);border:1px solid var(--border);padding:2px 8px;border-radius:4px;color:var(--text-muted);">
+              👤 Owner: <strong style="color:var(--text);">Sampling Team</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+      <a href="{{ a.link }}" class="btn btn-sm btn-muted" style="font-size:11px;padding:5px 12px;flex-shrink:0;">
+        Take Action →
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% endif %}
+</div>
+
+<!-- Alert Logic Reference -->
+<div style="padding:0 24px 24px;">
+  <div class="card">
+    <div class="card-header"><span style="color:#94A3B8;">ℹ️</span> Alert Engine Logic</div>
+    <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;font-size:12px;">
+      <div>
+        <div style="font-weight:700;color:var(--accent2);margin-bottom:6px;">OTIF Formula</div>
+        <div style="color:var(--text-muted);line-height:1.6;">
+          OTIF% = (On Time ÷ Total Completed) × 100<br><br>
+          <b style="color:var(--text);">Sample OTIF:</b> target_dispatch vs actual<br><br>
+          <b style="color:var(--text);">Wash OTIF:</b> sent_date + SOP vs received
+        </div>
+      </div>
+      <div>
+        <div style="font-weight:700;color:var(--warning);margin-bottom:6px;">Alert Triggers</div>
+        <div style="color:var(--text-muted);line-height:1.8;">
+          <span style="color:#EF4444;">Critical</span> → Overdue &gt; 3 days<br>
+          <span style="color:#F59E0B;">Warning</span> → Overdue 1–3 days<br>
+          <span style="color:#3B82F6;">Info</span> → Due within 2 days<br>
+          <span style="color:#94A3B8;">Wash</span> → Past SOP return date
+        </div>
+      </div>
+      <div>
+        <div style="font-weight:700;color:var(--danger);margin-bottom:6px;">Escalation Path</div>
+        <div style="color:var(--text-muted);line-height:1.8;">
+          <span style="color:#10B981;">On Time</span> → No action needed<br>
+          <span style="color:#EAB308;">Warning</span> → Merchandiser notified<br>
+          <span style="color:#F59E0B;">Overdue</span> → Senior Manager<br>
+          <span style="color:#EF4444;">Critical</span> → Head / Director
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function filterAlerts(level, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.alert-item').forEach(item=>{
+    if(level==='all') item.style.display='flex';
+    else item.style.display = item.dataset.level===level ? 'flex' : 'none';
+  });
+  document.querySelectorAll('.alert-section').forEach(sec=>{
+    const visible = [...sec.querySelectorAll('.alert-item')].filter(i=>i.style.display!=='none').length;
+    sec.style.display = visible > 0 ? 'block' : 'none';
+  });
+}
+</script>
+{% endblock %}

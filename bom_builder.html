@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}BOM Builder — SampleFlow PLM{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">📋 BOM Builder</h1>
+</div>
+
+<div style="display:grid;grid-template-columns:340px 1fr;gap:20px;padding:0 24px;">
+
+  <!-- LEFT: Add BOM Item Form -->
+  <div style="background:#0d1f2d;border:1px solid #1e3a5f;border-radius:10px;padding:20px;">
+    <h3 style="color:#e2e8f0;margin:0 0 16px;font-size:14px;">Add BOM Item</h3>
+
+    <div style="margin-bottom:12px;">
+      <label class="form-label">Style *</label>
+      <select class="form-input" id="sel-style" onchange="loadBOM()">
+        <option value="">— Select Style —</option>
+        {% for s in styles %}
+        <option value="{{ s.id }}">{{ s.style_code }} — {{ s.style_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <label class="form-label">Fabric</label>
+      <select class="form-input" id="sel-fabric">
+        <option value="">— None —</option>
+        {% for f in fabrics %}
+        <option value="{{ f.id }}">{{ f.fabric_code }} — {{ f.fabric_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <label class="form-label">Trim</label>
+      <select class="form-input" id="sel-trim">
+        <option value="">— None —</option>
+        {% for t in trims %}
+        <option value="{{ t.id }}">{{ t.trim_code }} — {{ t.trim_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+      <div>
+        <label class="form-label">Qty</label>
+        <input class="form-input" id="inp-qty" type="number" step="0.01" value="1" min="0">
+      </div>
+      <div>
+        <label class="form-label">UOM</label>
+        <select class="form-input" id="inp-uom">
+          <option>PCS</option><option>MTR</option><option>SET</option><option>PKT</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <label class="form-label">Notes</label>
+      <input class="form-input" id="inp-notes" placeholder="Optional notes">
+    </div>
+
+    <button class="btn btn-primary" style="width:100%;" onclick="addBOMItem()">+ Add to BOM</button>
+    <div id="msg" style="margin-top:10px;font-size:12px;color:#22c55e;display:none;"></div>
+  </div>
+
+  <!-- RIGHT: BOM Table for selected style -->
+  <div>
+    <div style="background:#0d1f2d;border:1px solid #1e3a5f;border-radius:10px;padding:20px;min-height:300px;">
+      <h3 style="color:#e2e8f0;margin:0 0 16px;font-size:14px;">BOM for Selected Style</h3>
+      <table class="data-table" id="bom-table">
+        <thead>
+          <tr>
+            <th>#</th><th>Fabric</th><th>Trim</th><th>Qty</th><th>UOM</th><th>Notes</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="bom-body">
+          <tr><td colspan="7" style="text-align:center;color:#64748b;padding:40px;">Select a style to view its BOM</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+async function loadBOM() {
+  const styleId = document.getElementById('sel-style').value;
+  const tbody = document.getElementById('bom-body');
+  if (!styleId) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:40px;">Select a style to view its BOM</td></tr>';
+    return;
+  }
+  const res = await fetch(`/api/bom/${styleId}`);
+  const rows = await res.json();
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:30px;">No BOM items yet for this style.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${r.fabric_name ? `<strong>${r.fabric_code}</strong><br><span style="font-size:11px;color:#94a3b8;">${r.fabric_name}</span>` : '—'}</td>
+      <td>${r.trim_name ? `<strong>${r.trim_code}</strong><br><span style="font-size:11px;color:#94a3b8;">${r.trim_name}</span>` : '—'}</td>
+      <td>${r.quantity}</td>
+      <td>${r.uom}</td>
+      <td style="font-size:11px;color:#94a3b8;">${r.notes || '—'}</td>
+      <td><button onclick="deleteItem(${r.id})" style="background:none;border:1px solid #FF4444;color:#FF4444;padding:2px 8px;border-radius:4px;cursor:pointer;font-size:11px;">✕</button></td>
+    </tr>
+  `).join('');
+}
+
+async function addBOMItem() {
+  const styleId = document.getElementById('sel-style').value;
+  if (!styleId) { alert('Please select a style first.'); return; }
+
+  const fabricId = document.getElementById('sel-fabric').value || null;
+  const trimId   = document.getElementById('sel-trim').value || null;
+
+  if (!fabricId && !trimId) { alert('Select at least a fabric or a trim.'); return; }
+
+  const payload = [{
+    style_id:  parseInt(styleId),
+    fabric_id: fabricId ? parseInt(fabricId) : null,
+    trim_id:   trimId   ? parseInt(trimId)   : null,
+    quantity:  parseFloat(document.getElementById('inp-qty').value) || 1,
+    uom:       document.getElementById('inp-uom').value,
+    notes:     document.getElementById('inp-notes').value || null,
+  }];
+
+  const res = await fetch('/api/bom', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+
+  const msg = document.getElementById('msg');
+  msg.style.display = 'block';
+  msg.textContent = `✓ Added successfully`;
+  setTimeout(() => msg.style.display = 'none', 2000);
+
+  // Reset trim/fabric selects, reload table
+  document.getElementById('sel-fabric').value = '';
+  document.getElementById('sel-trim').value = '';
+  document.getElementById('inp-notes').value = '';
+  loadBOM();
+}
+
+async function deleteItem(bomId) {
+  if (!confirm('Remove this BOM item?')) return;
+  await fetch(`/api/bom/${bomId}`, {method: 'DELETE'});
+  loadBOM();
+}
+</script>
+{% endblock %}

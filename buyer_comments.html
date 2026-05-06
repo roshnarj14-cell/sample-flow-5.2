@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Buyer Comments — SampleFlow PLM{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1 class="page-title">💬 Buyer Comments</h1>
+  <div style="font-size:13px;color:var(--text-muted);">Log buyer feedback and approval decisions against each indent</div>
+</div>
+
+{% if request.query_params.get('error') == 'decision_required' %}
+<div style="margin:0 24px 12px;padding:12px 16px;background:#3a0000;border:1px solid #FF4444;border-radius:6px;color:#FF4444;font-size:13px;">
+  ⚠️ Approval decision is mandatory. Please select Approve, Reject, or Revision Required.
+</div>
+{% endif %}
+
+<!-- Summary Cards -->
+<div style="padding:0 24px 16px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+  {% set total = all_comments|length %}
+  {% set approved = all_comments|selectattr('decision','equalto','Approved')|list|length %}
+  {% set rejected = all_comments|selectattr('decision','equalto','Rejected')|list|length %}
+  {% set revision = all_comments|selectattr('decision','equalto','Revision Required')|list|length %}
+
+  <div class="otif-card" style="border-left:3px solid var(--accent);">
+    <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Total Comments</div>
+    <div style="font-size:32px;font-weight:700;color:var(--accent);line-height:1.2;">{{ total }}</div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">logged decisions</div>
+  </div>
+  <div class="otif-card" style="border-left:3px solid var(--success);">
+    <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Approved</div>
+    <div style="font-size:32px;font-weight:700;color:var(--success);line-height:1.2;">{{ approved }}</div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">buyer approvals</div>
+  </div>
+  <div class="otif-card" style="border-left:3px solid var(--danger);">
+    <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Rejected</div>
+    <div style="font-size:32px;font-weight:700;color:var(--danger);line-height:1.2;">{{ rejected }}</div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">rejected samples</div>
+  </div>
+  <div class="otif-card" style="border-left:3px solid var(--warning);">
+    <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Revision Required</div>
+    <div style="font-size:32px;font-weight:700;color:var(--warning);line-height:1.2;">{{ revision }}</div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">pending revision</div>
+  </div>
+</div>
+
+<!-- Indent List with Add Comment -->
+<div style="padding:0 24px 20px;">
+  {% for indent in indents %}
+  {% set indent_comments = comments_by_indent.get(indent.id, []) %}
+  <div class="card" style="margin-bottom:16px;">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="display:flex;gap:16px;align-items:center;">
+        <span style="color:var(--accent);font-weight:700;font-size:14px;">{{ indent.indent_no }}</span>
+        <span style="font-size:13px;color:var(--text-muted);">{{ indent.style_code }} — {{ indent.style_name or '—' }}</span>
+        <span class="badge badge-blue">{{ indent.sample_type }}</span>
+        <span style="font-size:12px;color:var(--text-muted);">{{ indent.brand_name or '—' }}</span>
+        <span style="font-size:12px;color:var(--text-muted);">{{ indent.season or '—' }}</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        {% if indent_comments %}
+        <span class="badge badge-green">{{ indent_comments|length }} comment{{ 's' if indent_comments|length > 1 else '' }}</span>
+        {% endif %}
+        {% if user.role in ['Merchandiser', 'Admin', 'Manager'] %}
+        <button class="btn btn-primary btn-sm" onclick="openAddModal({{ indent.id }}, '{{ indent.indent_no }}', '{{ indent.style_code }}')">
+          + Add Comment
+        </button>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if indent_comments %}
+    <div class="card-body" style="padding:12px 16px;">
+      {% for c in indent_comments %}
+      {% set dc = {'Approved': 'badge-green', 'Rejected': 'badge-danger', 'Revision Required': 'badge-warning'} %}
+      <div style="background:var(--bg-mid);border-radius:6px;padding:12px 14px;margin-bottom:8px;border-left:3px solid {% if c.decision == 'Approved' %}var(--success){% elif c.decision == 'Rejected' %}var(--danger){% else %}var(--warning){% endif %};">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+          <div style="display:flex;gap:10px;align-items:center;">
+            <span class="badge {{ dc.get(c.decision, 'badge-muted') }}">{{ c.decision }}</span>
+            <span style="font-size:12px;color:var(--text-muted);">by {{ c.logged_by_name or 'Unknown' }}</span>
+            <span style="font-size:11px;color:var(--text-muted);">{{ c.created_at[:16] if c.created_at else '—' }}</span>
+          </div>
+          {% if user.role in ['Admin', 'Manager'] %}
+          <form method="post" action="/buyer-comments/delete" style="margin:0;">
+            <input type="hidden" name="comment_id" value="{{ c.id }}">
+            <button class="btn btn-sm" style="background:#3a0000;color:#FF4444;border:1px solid #FF4444;padding:2px 8px;font-size:11px;">🗑</button>
+          </form>
+          {% endif %}
+        </div>
+        {% if c.buyer_feedback %}
+        <div style="font-size:13px;color:var(--text-primary);margin-bottom:6px;">
+          <span style="color:var(--text-muted);font-size:11px;">Buyer Feedback: </span>{{ c.buyer_feedback }}
+        </div>
+        {% endif %}
+        {% if c.revision_notes %}
+        <div style="font-size:12px;color:var(--text-muted);">
+          <span style="color:var(--accent2);font-size:11px;">Revision Notes: </span>{{ c.revision_notes }}
+        </div>
+        {% endif %}
+        {% if c.next_action %}
+        <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
+          <span style="color:var(--accent2);font-size:11px;">Next Action: </span>{{ c.next_action }}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if not indents %}
+  <div style="text-align:center;padding:40px;color:var(--text-muted);">No indents found. Create indents first to log buyer comments.</div>
+  {% endif %}
+</div>
+
+<!-- Add Comment Modal -->
+<div class="modal-overlay" id="add-modal" style="display:none;">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <span>💬 Add Buyer Comment — <span id="modal-indent-no" style="color:var(--accent);"></span></span>
+      <button class="modal-close" onclick="closeModal('add-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form method="post" action="/buyer-comments/add" id="comment-form">
+        <input type="hidden" name="indent_id" id="modal-indent-id">
+
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label">Buyer Feedback / Comment</label>
+          <textarea class="form-control" name="buyer_feedback" rows="3" placeholder="Enter the buyer's exact feedback or communication..."></textarea>
+        </div>
+
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" style="color:var(--danger);">Approval Decision * <span style="font-size:11px;color:var(--text-muted);">(mandatory)</span></label>
+          <select class="form-control" name="decision" id="decision-select" required>
+            <option value="">-- Select Decision --</option>
+            <option value="Approved">✅ Approved</option>
+            <option value="Rejected">❌ Rejected</option>
+            <option value="Revision Required">🔄 Revision Required</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:14px;" id="revision-section" style="display:none;">
+          <label class="form-label">Revision Notes</label>
+          <textarea class="form-control" name="revision_notes" rows="2" placeholder="What changes are required?"></textarea>
+        </div>
+
+        <div class="form-group" style="margin-bottom:4px;">
+          <label class="form-label">Next Action</label>
+          <input class="form-control" name="next_action" placeholder="e.g. Remake collar, Resubmit by Friday...">
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-muted" onclick="closeModal('add-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitComment()">💾 Save Comment</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+function openAddModal(indentId, indentNo, styleCode) {
+  document.getElementById('modal-indent-id').value = indentId;
+  document.getElementById('modal-indent-no').textContent = indentNo + ' — ' + styleCode;
+  document.getElementById('decision-select').value = '';
+  openModal('add-modal');
+}
+
+function submitComment() {
+  const decision = document.getElementById('decision-select').value;
+  if (!decision) {
+    alert('Please select an approval decision. This field is mandatory.');
+    return;
+  }
+  document.getElementById('comment-form').submit();
+}
+
+// Show revision notes when Revision Required selected
+document.getElementById('decision-select').addEventListener('change', function() {
+  const rev = document.getElementById('revision-section');
+  rev.style.display = this.value === 'Revision Required' ? 'block' : 'none';
+});
+</script>
+{% endblock %}

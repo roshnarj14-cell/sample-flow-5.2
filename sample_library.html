@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Sample Library — SampleFlow PLM{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">📚 Sample Library</h1>
+  <button class="btn btn-primary" onclick="openModal('add-modal')">+ Add Style</button>
+</div>
+
+<div class="table-container" style="margin:0 24px;">
+  <input style="width:100%;padding:8px 12px;background:#0d1f2d;border:1px solid #1e3a5f;border-radius:6px;color:#e2e8f0;margin-bottom:12px;font-size:13px;"
+         placeholder="🔍 Search styles..." oninput="filterTable(this.value)">
+  <table class="data-table" id="lib-table">
+    <thead>
+      <tr>
+        <th>Style Code</th><th>Style Name</th><th>Category</th><th>Fabric</th>
+        <th>Season</th><th>Status</th><th>Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td style="color:var(--accent);font-weight:600;">{{ item.style_code }}</td>
+        <td>{{ item.style_name }}</td>
+        <td>{{ item.category or '—' }}</td>
+        <td>{{ item.fabric_name or '—' }}{% if item.composition %}<br><span style="font-size:11px;color:#94a3b8;">{{ item.composition }}</span>{% endif %}</td>
+        <td>{{ item.season or '—' }}</td>
+        <td><span class="badge {% if item.status == 'Active' %}badge-green{% elif item.status == 'Archived' %}badge-danger{% else %}badge-yellow{% endif %}">{{ item.status }}</span></td>
+        <td style="font-size:11px;color:#94a3b8;">{{ item.notes or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" style="text-align:center;color:#64748b;padding:40px;">No styles in library yet. Add your first style.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Add Modal -->
+<div id="add-modal" class="modal-overlay" style="display:none;">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="modal-header">
+      <h3>Add Style to Library</h3>
+      <button onclick="closeModal('add-modal')" style="background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;">✕</button>
+    </div>
+    <form method="post" action="/sample-library/add">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:20px;">
+        <div>
+          <label class="form-label">Style Code *</label>
+          <input class="form-input" name="style_code" required placeholder="LSA260001">
+        </div>
+        <div>
+          <label class="form-label">Style Name *</label>
+          <input class="form-input" name="style_name" required placeholder="LS Slim Oxford Shirt">
+        </div>
+        <div>
+          <label class="form-label">Category</label>
+          <select class="form-input" name="category">
+            <option value="">— Select —</option>
+            <option>Shirts</option><option>Jackets</option><option>Trousers</option>
+            <option>Polo</option><option>T-Shirts</option><option>Denim</option><option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Season</label>
+          <input class="form-input" name="season" placeholder="AW26">
+        </div>
+        <div style="grid-column:span 2;">
+          <label class="form-label">Fabric</label>
+          <select class="form-input" name="fabric_id">
+            <option value="">— Select Fabric —</option>
+            {% for f in fabrics %}
+            <option value="{{ f.id }}">{{ f.fabric_code }} — {{ f.fabric_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="grid-column:span 2;">
+          <label class="form-label">Status</label>
+          <select class="form-input" name="status">
+            <option>Active</option><option>On Hold</option><option>Archived</option>
+          </select>
+        </div>
+        <div style="grid-column:span 2;">
+          <label class="form-label">Notes</label>
+          <input class="form-input" name="notes" placeholder="Additional notes">
+        </div>
+      </div>
+      <div style="padding:0 20px 20px;display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="closeModal('add-modal')" class="btn btn-muted">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Style</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function filterTable(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('#lib-table tbody tr').forEach(row => {
+    row.style.display = !q || row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+</script>
+{% endblock %}
